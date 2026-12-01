@@ -33,7 +33,7 @@ function applyEvent(items, e) {
     case 'ISSUE':
       if (!it) break;
       if (AV.partBy[it.pn].type === 'rotable') { it.loc = null; it.cond = 'issued'; it.onAircraft = e.aircraft; it.reserved = null; }
-      else { it.qty -= e.qty; if (it.reserved && it.qty <= 0) it.reserved = null; }
+      else { it.qty -= e.qty; if (it.reserved && (it.qty <= 0 || it.reserved === e.ref)) it.reserved = null; }
       break;
     case 'RESERVE': if (it) it.reserved = e.ref; break;
     case 'RELEASE': if (it) it.reserved = null; break;
