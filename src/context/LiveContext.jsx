@@ -9,12 +9,14 @@ const ms = (t) => (t ? Date.parse(t) : null)
 
 // Turns database rows into the shapes the engine works with.
 async function loadState() {
-  const [profiles, events, requests, pos, decisions, tasks, audit, settings, exceptions, notes, reads, sensor, batches, readers, accReqs, h3] = await Promise.all([
+  const [profiles, events, requests, pos, decisions, tasks, audit, settings, exceptions, notes, reads, sensor, batches, readers, accReqs, h3, stations, aircraft, suppliers, partRows] = await Promise.all([
     readAll('profiles', 'name'), readAll('events', 'id'), readAll('requests', 'ts'), readAll('pos', 'id'),
     readAll('rec_decisions', 'updated_at'), readAll('tasks', 'id'), readAll('audit', 'id'), readAll('settings', 'key'),
     readAll('exceptions', 'id'), readAll('notifications', 'id'), readAll('notification_reads', 'notification'), readAll('sensor_reads', 'id'),
     readAll('erp_batches', 'id'), readAll('readers', 'id'), readAll('account_requests', 'id'), readAll('h3_log', 'id'),
+    readAll('stations', 'code'), readAll('aircraft', 'tail'), readAll('suppliers', 'id'), readAll('parts', 'pn'),
   ])
+  AV.applyNetwork({ stations, aircraft, suppliers, parts: partRows })
   AV.users = profiles.map((p) => ({ id: p.id, handle: p.handle, name: p.name, role: p.role, scope: p.scope || [], supplier: p.supplier, email: p.email, active: p.active !== false, mustChange: !!p.must_change_password, createdAt: ms(p.created_at) }))
   AV.userBy = Object.fromEntries(AV.users.map((u) => [u.id, u]))
   const S = {

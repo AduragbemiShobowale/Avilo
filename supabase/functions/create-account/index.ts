@@ -1,6 +1,6 @@
 // Issues the login for an approved account request. Runs on the server because creating an
 // Auth user needs the service-role key, which must never reach the browser.
-// Checks: the caller is an active Admin, the request is a 'create' request and is Approved
+// Checks: the caller is an active Admin (staff accounts) or Procurement Manager (supplier logins), the request is a 'create' request and is Approved
 // (the Procurement Manager has already agreed if the role is high-risk), and the e-mail is free.
 // Returns a one-time temporary password; the person must choose their own at first sign-in.
 import { createClient } from 'npm:@supabase/supabase-js@2.45.4'
@@ -29,11 +29,12 @@ Deno.serve(async (req) => {
     if (whoErr || !who?.user) return reply(401, { error: 'Your session has expired. Sign in again.' })
 
     const { data: me } = await admin.from('profiles').select('id, name, role, active').eq('id', who.user.id).maybeSingle()
-    if (!me || !me.active || me.role !== 'admin') return reply(403, { error: 'Only the Admin can create accounts.' })
+    if (!me || !me.active || !['admin', 'procurement'].includes(me.role)) return reply(403, { error: 'Only the Admin or the Procurement Manager can create accounts.' })
 
     const { request_id } = await req.json().catch(() => ({}))
     const { data: q } = await admin.from('account_requests').select('*').eq('id', request_id).maybeSingle()
     if (!q || q.kind !== 'create') return reply(404, { error: 'No such account request.' })
+    if ((q.role === 'supplier') !== (me.role === 'procurement')) return reply(403, { error: q.role === 'supplier' ? 'Supplier logins are created by the Procurement Manager.' : 'Staff accounts are created by the Admin.' })
     if (q.status !== 'Approved') return reply(409, { error: q.status === 'Awaiting approval' ? 'The Procurement Manager has not approved this account yet.' : `This request is ${q.status.toLowerCase()}.` })
 
     const password = tempPassword()

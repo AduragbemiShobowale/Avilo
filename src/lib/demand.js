@@ -62,9 +62,10 @@ export const C_KIT = { '3214552-3': 1, 'OF-1290-8': 2, 'OK-29-104': 6, 'EO-2380-
 
 // The check calendar is known in advance (that is what makes it "advance demand information").
 // Day numbers are relative to the simulation epoch; negative days are history.
-export function checksOn(day) {
+// `fleet` defaults to the study fleet; the live app passes the airline's current aircraft list.
+export function checksOn(day, fleet = FLEET) {
   const out = []
-  FLEET.forEach((a, i) => {
+  fleet.forEach((a, i) => {
     const offA = i * 9
     if (((day - offA) % A_CHECK_EVERY + A_CHECK_EVERY) % A_CHECK_EVERY === 0) out.push({ tail: a.tail, type: 'A', station: a.base, start: day })
     const cStart = ((120 + i * 61) % 365)
@@ -82,9 +83,9 @@ export function inCheck(i, day) {
 }
 
 // Planned demand for a part at a station from checks starting in [from, to).
-export function plannedDemand(pn, station, from, to) {
+export function plannedDemand(pn, station, from, to, fleet = FLEET) {
   let q = 0
-  for (let d = Math.ceil(from); d < to; d++) for (const c of checksOn(d)) {
+  for (let d = Math.ceil(from); d < to; d++) for (const c of checksOn(d, fleet)) {
     if (c.station !== station) continue
     const kit = c.type === 'A' ? A_KIT : C_KIT
     q += kit[pn] || 0
@@ -93,9 +94,9 @@ export function plannedDemand(pn, station, from, to) {
 }
 
 // Planned flight hours at a station over a window (aircraft in a check fly zero hours).
-export function plannedFH(station, from, to) {
+export function plannedFH(station, from, to, fleet = FLEET) {
   let h = 0
-  for (let d = Math.ceil(from); d < to; d++) FLEET.forEach((a, i) => { if (a.base === station && !inCheck(i, d)) h += FH_MEAN })
+  for (let d = Math.ceil(from); d < to; d++) fleet.forEach((a, i) => { if (a.base === station && !inCheck(i, d)) h += FH_MEAN })
   return h
 }
 

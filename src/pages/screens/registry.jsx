@@ -16,6 +16,8 @@ import ErpImport from '../erp/ErpImport'
 import LeadTimes from '../plan/LeadTimes'
 import VisibilityTest from '../evidence/VisibilityTest'
 import H3Session from '../evidence/H3Session'
+import Network from '../network/Network'
+import Suppliers from '../suppliers/Suppliers'
 
 // Counts beside menu items, computed from what the signed-in role can read.
 const openRecs = (S) => AV.recommend(S).filter((r) => !r.decision || r.decision.status === 'Awaiting second approval').length
@@ -27,6 +29,8 @@ const storeWork = (S, p) => {
     + S.pos.filter((o) => o.status === 'Shipped' && sc.includes(o.station)).length + openExc(S, p)
 }
 const myOrders = (S, p) => S.pos.filter((o) => o.sup === p?.supplier && ['Sent', 'Confirmed'].includes(o.status)).length
+const stationsWaiting = () => (AV.stationsAll || []).filter((s) => s.status === 'Proposed').length
+const suppliersWaiting = () => AV.suppliers.filter((s) => s.status === 'Proposed').length
 const openReqs = (S) => S.requests.filter((r) => r.status === 'Open').length
 const openExc = (S, p) => S.exceptions.filter((x) => x.status === 'Open' && (p?.role !== 'operator' || (p?.scope || []).includes(x.station))).length
 
@@ -48,6 +52,10 @@ const S_ = {
   overview: { path: '/', label: 'Overview', icon: 'home', group: 'Start', component: Overview, guide: 'Overview' },
   erp: { path: '/erp', label: 'ERP reconciliation', icon: 'upload', group: 'Control', component: ErpImport, guide: 'ErpImport' },
   leadTimes: { path: '/lead-times', label: 'Supplier lead times', icon: 'gauge', group: 'Plan', component: LeadTimes, guide: 'LeadTimes' },
+  network: { path: '/stations', label: 'Stations & fleet', icon: 'globe', group: 'Control', component: Network, guide: 'Network' },
+  networkApprove: { path: '/stations', label: 'Stations & fleet', icon: 'globe', group: 'Control', component: Network, guide: 'Network', count: stationsWaiting },
+  suppliers: { path: '/suppliers', label: 'Suppliers', icon: 'truck', group: 'Plan', component: Suppliers, guide: 'Suppliers' },
+  suppliersApprove: { path: '/suppliers', label: 'Suppliers', icon: 'truck', group: 'Control', component: Suppliers, guide: 'Suppliers', count: suppliersWaiting },
   h3: { path: '/h3-session', label: 'H3 session', icon: 'clock', group: 'Evidence', component: H3Session, guide: 'H3Session' },
   visibility: { path: '/visibility-test', label: 'Visibility test', icon: 'bolt', group: 'Evidence', component: VisibilityTest, guide: 'VisibilityTest' },
   help: { path: '/how-it-works', label: 'How Avilo works', icon: 'help', group: 'Help', component: HowItWorks, guide: 'HowItWorks' },
@@ -55,12 +63,12 @@ const S_ = {
 
 // Every screen, by role. Routes and menus are generated from this list.
 export const SCREENS = {
-  planner: [S_.tower, S_.find, S_.replen, S_.forecast, S_.leadTimes, S_.erp, S_.history, S_.lab, S_.help],
+  planner: [S_.tower, S_.find, S_.replen, S_.forecast, S_.leadTimes, S_.suppliers, S_.erp, S_.network, S_.history, S_.lab, S_.help],
   operator: [S_.stores, S_.find, S_.history, S_.help],
   technician: [S_.findHome, S_.history, S_.help],
-  procurement: [S_.replenHome, S_.towerView, S_.forecast, S_.leadTimes, S_.find, S_.history, S_.access, S_.lab, S_.help],
-  compliance: [S_.quality, S_.towerView, S_.find, S_.history, S_.audit, S_.help],
+  procurement: [S_.replenHome, S_.towerView, S_.forecast, S_.leadTimes, S_.suppliers, S_.find, S_.history, S_.access, S_.networkApprove, S_.lab, S_.help],
+  compliance: [S_.quality, S_.towerView, S_.find, S_.history, S_.suppliersApprove, S_.audit, S_.help],
   supplier: [S_.orders, S_.help],
-  admin: [S_.overview, S_.access, S_.audit, S_.erp, S_.towerView, S_.find, S_.history, S_.lab, S_.visibility, S_.h3, S_.help],
-  superadmin: [S_.overview, S_.audit, S_.access, S_.erp, S_.towerView, S_.find, S_.history, S_.lab, S_.visibility, S_.h3, S_.help],
+  admin: [S_.overview, S_.access, S_.network, S_.audit, S_.erp, S_.suppliers, S_.towerView, S_.find, S_.history, S_.lab, S_.visibility, S_.h3, S_.help],
+  superadmin: [S_.overview, S_.audit, S_.access, S_.network, S_.erp, S_.towerView, S_.find, S_.history, S_.lab, S_.visibility, S_.h3, S_.help],
 }

@@ -11,12 +11,14 @@ const CAPS = [
   ['tower.view', 'View control tower'], ['stores.use', 'Receive, issue, transfer'], ['request.raise', 'Raise part or AOG request'],
   ['rec.approve', 'Approve reorder below limit'], ['rec.approve.high', 'Second approval above limit'], ['compliance.use', 'Verify certificates, change condition'],
   ['supplier.portal', 'Confirm and ship own orders'], ['audit.view', 'Read audit log'], ['limit.propose', 'Propose approval limit'], ['limit.approve', 'Approve approval limit'],
+  ['account.staff', 'Create staff accounts'], ['station.propose', 'Propose a new station'], ['station.approve', 'Approve a new station'], ['aircraft.manage', 'Register aircraft'],
+  ['supplier.register', 'Register a supplier company'], ['supplier.approve', 'Approve or suspend a supplier'], ['supplier.login', 'Create supplier logins'],
 ]
 const ROLES = ['admin', 'operator', 'technician', 'planner', 'procurement', 'compliance', 'supplier']
 
-const STATIONS = ['LHR', 'SIN', 'LOS', 'DXB']
+const STAFF_ROLES = ['operator', 'technician', 'planner', 'procurement', 'compliance', 'admin']
 const HIGH = ['planner', 'procurement', 'compliance', 'admin']
-const scopeText = (u) => (u.role === 'supplier' ? (AV.supBy[u.supplier]?.name || 'Own orders only') : u.scope.length === 4 ? 'All stations' : u.scope.join(', '))
+const scopeText = (u) => (u.role === 'supplier' ? (AV.supBy[u.supplier]?.name || 'Own orders only') : AV.stations.every((s) => u.scope.includes(s.code)) ? 'All stations' : u.scope.join(', '))
 
 // Admin asks for an account; high-risk roles wait for the Procurement Manager; the Admin then issues the login.
 function Accounts({ S, role, act, reload }) {
@@ -53,12 +55,11 @@ function Accounts({ S, role, act, reload }) {
               <label className="field">Work e-mail<input required type="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} placeholder="name@company.com" /></label>
             </div>
             <div className="grid g2">
-              <label className="field">Role<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{['operator', 'technician', 'planner', 'procurement', 'compliance', 'supplier', 'admin'].map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}{HIGH.includes(r) ? ' · needs approval' : ''}</option>)}</select></label>
-              {needsStations && <div className="field">Stations<div className="row">{STATIONS.map((c) => <label key={c} className="small"><input type="checkbox" checked={f.scope.includes(c)} onChange={() => setF({ ...f, scope: toggle(f.scope, c) })} /> {c}</label>)}</div></div>}
-              {f.role === 'supplier' && <label className="field">Supplier company<select value={f.supplier} onChange={(e) => setF({ ...f, supplier: e.target.value })}>{AV.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
+              <label className="field">Role<select value={f.role} onChange={(e) => setF({ ...f, role: e.target.value })}>{STAFF_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}{HIGH.includes(r) ? ' · needs approval' : ''}</option>)}</select></label>
+              {needsStations && <div className="field">Stations<div className="row">{AV.stations.map((x) => x.code).map((c) => <label key={c} className="small"><input type="checkbox" checked={f.scope.includes(c)} onChange={() => setF({ ...f, scope: toggle(f.scope, c) })} /> {c}</label>)}</div></div>}
               {!needsStations && f.role !== 'supplier' && <div className="field">Stations<span className="small muted">All stations</span></div>}
             </div>
-            <div className="row"><span className="small muted">{HIGH.includes(f.role) ? 'This role can approve spending, certify parts or change the system, so the Procurement Manager must agree first.' : 'This role is created as soon as you issue the login.'}</span><span className="spacer" /><button className="btn primary">Request account</button></div>
+            <div className="row"><span className="small muted">{HIGH.includes(f.role) ? 'This role can approve spending, certify parts or change the system, so the Procurement Manager must agree first.' : 'This role is created as soon as you issue the login.'} Supplier logins are created by the Procurement Manager under Suppliers.</span><span className="spacer" /><button className="btn primary">Request account</button></div>
           </form>
         )}
         <div className="list">
@@ -71,9 +72,10 @@ function Accounts({ S, role, act, reload }) {
                 <span><Chip k={q.status === 'Approved' ? 'approved' : 'pending'}>{q.status === 'Approved' ? (q.decidedBy ? `Approved by ${uname(q.decidedBy)}` : 'No approval needed') : 'Waiting for the Procurement Manager'}</Chip></span>
               </div>
               {role === 'procurement' && q.status === 'Awaiting approval' && <div className="row"><button className="btn danger" onClick={() => act('decide_account_request', { p_id: q.id, p_ok: false })}>Reject</button><button className="btn primary" onClick={() => act('decide_account_request', { p_id: q.id, p_ok: true })}>Approve</button></div>}
-              {role === 'admin' && <div className="row">
+              {role === 'procurement' && q.kind === 'create' && q.role === 'supplier' && q.status === 'Approved' && <button className="btn primary" disabled={busy === q.id} onClick={() => issue(q)}>{busy === q.id ? 'Creating…' : 'Create login'}</button>}
+              {role === 'admin' && q.role !== 'supplier' && <div className="row">
                 <button className="btn ghost" onClick={() => act('cancel_account_request', { p_id: q.id })}>Cancel</button>
-                {q.kind === 'create' && q.status === 'Approved' && <button className="btn primary" disabled={busy === q.id} onClick={() => issue(q)}>{busy === q.id ? 'Creating…' : 'Create account'}</button>}
+                {q.kind === 'create' && q.status === 'Approved' && q.role !== 'supplier' && <button className="btn primary" disabled={busy === q.id} onClick={() => issue(q)}>{busy === q.id ? 'Creating…' : 'Create account'}</button>}
               </div>}
             </div>
           ))}
@@ -90,7 +92,7 @@ function Accounts({ S, role, act, reload }) {
               <tr key={u.id} className={u.active ? '' : 'muted'}>
                 <td>{u.name}</td><td>{ROLE_LABEL[u.role]}</td><td className="mono small">{scopeText(u)}</td><td className="mono small">{u.email}</td>
                 <td>{!u.active ? <Chip k="scrapped">Deactivated</Chip> : u.mustChange ? <Chip k="pending">First sign-in pending</Chip> : <Chip k="serviceable">Active</Chip>}</td>
-                {role === 'admin' && <td className="nowrap">{u.role !== 'superadmin' && u.role !== 'admin' && <>
+                {role === 'admin' && <td className="nowrap">{!['superadmin', 'admin', 'supplier'].includes(u.role) && <>
                   <button className="btn ghost sm" onClick={() => setEdit({ id: u.id, name: u.name, role: u.role, scope: u.scope.length ? u.scope : ['LHR'], supplier: u.supplier || 'SUP-1' })}>Change role</button>
                   <button className="btn ghost sm" onClick={() => act('set_account_active', { p_user: u.id, p_active: !u.active })}>{u.active ? 'Deactivate' : 'Reactivate'}</button>
                 </>}</td>}
@@ -110,8 +112,8 @@ function Accounts({ S, role, act, reload }) {
       )}
       {edit && (
         <Modal title={`Change role · ${edit.name}`} onClose={() => setEdit(null)} actions={<><button className="btn" onClick={() => setEdit(null)}>Cancel</button><button className="btn primary" onClick={() => act('request_role_change', { p_user: edit.id, p_role: edit.role, p_scope: ['operator', 'technician'].includes(edit.role) ? edit.scope : [], p_supplier: edit.role === 'supplier' ? edit.supplier : null }).then((ok) => ok && setEdit(null))}>Save</button></>}>
-          <label className="field">Role<select value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value })}>{['operator', 'technician', 'planner', 'procurement', 'compliance', 'supplier', 'admin'].map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></label>
-          {['operator', 'technician'].includes(edit.role) && <div className="row">{STATIONS.map((c) => <label key={c} className="small"><input type="checkbox" checked={edit.scope.includes(c)} onChange={() => setEdit({ ...edit, scope: toggle(edit.scope, c) })} /> {c}</label>)}</div>}
+          <label className="field">Role<select value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value })}>{STAFF_ROLES.map((r) => <option key={r} value={r}>{ROLE_LABEL[r]}</option>)}</select></label>
+          {['operator', 'technician'].includes(edit.role) && <div className="row">{AV.stations.map((x) => x.code).map((c) => <label key={c} className="small"><input type="checkbox" checked={edit.scope.includes(c)} onChange={() => setEdit({ ...edit, scope: toggle(edit.scope, c) })} /> {c}</label>)}</div>}
           {edit.role === 'supplier' && <label className="field">Supplier company<select value={edit.supplier} onChange={(e) => setEdit({ ...edit, supplier: e.target.value })}>{AV.suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></label>}
           <p className="small muted">{HIGH.includes(edit.role) ? 'Giving this role needs the Procurement Manager’s approval.' : 'Takes effect straight away.'}</p>
         </Modal>
