@@ -2,7 +2,7 @@
 // the replenishment engine and the A/B/C simulation lab. Pure functions over the model.
 // Writes never happen here: every change goes through a Supabase server function.
 import AV from './model.js'
-import { classify, plannedDemand, plannedFH } from './demand.js'
+import { classify, plannedDemand, plannedFH, DEMAND } from './demand.js'
 import { runReplication, forecastFor, paired, SCENARIOS, POLICIES } from './des.js'
 
 const DAY = AV.DAY
@@ -83,7 +83,14 @@ const M = {
   'audit.view': ['admin', 'compliance', 'superadmin'],
   'admin.use': ['admin', 'superadmin', 'procurement'],
   'limit.propose': ['admin'],
-  'limit.approve': ['procurement']
+  'limit.approve': ['procurement'],
+  'station.propose': ['admin'],
+  'station.approve': ['procurement'],
+  'aircraft.manage': ['admin'],
+  'supplier.register': ['procurement'],
+  'supplier.approve': ['compliance'],
+  'supplier.login': ['procurement'],
+  'account.staff': ['admin']
 };
 AV.can = function (u, cap, station) {
   if (!M[cap] || !M[cap].includes(u.role)) return false;
@@ -165,8 +172,21 @@ AV.ropFor = function (pn, station, opts) {
   ropCache.set(key, out);
   return out;
 };
+// A station with no demand history yet (a new station): forecast from the flight hours of the aircraft based
+// there and each part's removal rate per flight hour, plus its check kits. Useful from day one.
+function ropNewStation(p, station, leadDays) {
+  const d = DEMAND[p.pn], meanSize = d.size.reduce((a, b) => a + b, 0) / d.size.length, meanSq = d.size.reduce((a, b) => a + b * b, 0) / d.size.length;
+  const weeklyFH = plannedFH(station, 0, 28, AV.liveFleet) / 4, Lwa = leadDays / 7;
+  const f = d.occ * meanSize * weeklyFH, sdW = Math.sqrt(d.occ * weeklyFH * meanSq);
+  const base = p.type === 'rotable' ? AV.poissonQuantile(f * Lwa, AV.SERVICE_LEVEL[p.crit]) : Math.max(f > 0 ? 1 : 0, Math.ceil(f * Lwa + AV.Z[p.crit] * sdW * Math.sqrt(Lwa)));
+  const classic = Math.max(0, Math.ceil(f * (p.lead / 7) + 1.65 * sdW * Math.sqrt(p.lead / 7)));
+  const planned = plannedDemand(p.pn, station, 0, leadDays + 7, AV.liveFleet), avilo = base + planned;
+  return { classic, avilo, base, planned, weekly: f, pattern: 'new station', adi: null, cv2: null, fhRatio: 1, leadDays, mean: f, sd: sdW, Lw: Lwa,
+    orderUpTo: p.type === 'rotable' ? avilo + (avilo > 0 ? 1 : 0) : avilo + Math.ceil(f * 4), method: 'flight hours', noHistory: true, weeklyFH };
+}
 function ropForUncached(pn, station, opts) {
-  const p = AV.partBy[pn], y = AV.history[pn][station];
+  const p = AV.partBy[pn], y = AV.history[pn] && AV.history[pn][station];
+  if (!y) return ropNewStation(p, station, opts.leadDays || p.lead);
   const Lw = p.lead / 7, st = stats(y);
   const classic = Math.max(0, Math.ceil(st.mean * Lw + 1.65 * st.sd * Math.sqrt(Lw)));
   const leadDays = opts.leadDays || p.lead, Lwa = leadDays / 7;
@@ -174,12 +194,12 @@ function ropForUncached(pn, station, opts) {
   const cls = classify(yu);
   const fc = forecastFor(cls.pattern, yu);
   const histFH = plannedFH(station, -364, 0) / 52;
-  const fhRatio = histFH > 0 ? Math.min(1.5, Math.max(0.5, plannedFH(station, 0, leadDays) / ((histFH / 7) * leadDays))) : 1;
+  const fhRatio = histFH > 0 ? Math.min(1.5, Math.max(0.5, plannedFH(station, 0, leadDays, AV.liveFleet) / ((histFH / 7) * leadDays))) : 1;
   const f = Math.max(0, fc.next) * fhRatio;
   let base;
   if (p.type === 'rotable') base = AV.poissonQuantile(f * Lwa, AV.SERVICE_LEVEL[p.crit]);
   else { const e = fc.e.slice(8); const rmse = Math.sqrt(e.reduce((s, v) => s + v * v, 0) / Math.max(1, e.length)); base = Math.max(1, Math.ceil(f * Lwa + AV.Z[p.crit] * rmse * Math.sqrt(Lwa))); }
-  const planned = plannedDemand(pn, station, 0, leadDays + 7);
+  const planned = plannedDemand(pn, station, 0, leadDays + 7, AV.liveFleet);
   const avilo = base + planned;
   const orderUpTo = p.type === 'rotable' ? avilo + 1 : avilo + Math.ceil(f * 4);
   return { classic, avilo, base, planned, weekly: f, pattern: cls.pattern, adi: cls.adi, cv2: cls.cv2, fhRatio, leadDays, mean: st.mean, sd: st.sd, Lw: Lwa, orderUpTo,
@@ -228,6 +248,28 @@ AV.observedLead = function (S) {
   return out;
 };
 
+/* Live network from the database: open stations, the active fleet, suppliers and where each part is bought.
+   Rebuilds the lists the screens use; the simulation keeps the study network (AV.SIM). */
+AV.applyNetwork = function ({ stations, aircraft, suppliers, parts }) {
+  if (stations && stations.length) {
+    const home = AV.SIM.stations.map((x) => x.code), rank = (c) => (home.indexOf(c) < 0 ? 99 : home.indexOf(c));
+    AV.stationsAll = stations.slice().sort((a, b) => rank(a.code) - rank(b.code) || Date.parse(a.ts) - Date.parse(b.ts)).map((s) => ({ code: s.code, name: s.name, country: s.country, kind: s.kind, lat: s.lat == null ? null : Number(s.lat), lon: s.lon == null ? null : Number(s.lon), status: s.status, proposedBy: s.proposed_by, decidedBy: s.decided_by, ts: Date.parse(s.ts), note: s.note }));
+    AV.stations = AV.stationsAll.filter((s) => s.status === 'Active');
+  }
+  if (aircraft && aircraft.length) {
+    AV.fleetAll = aircraft.map((a) => ({ tail: a.tail, type: a.type, base: a.base, status: a.status, fhPerDay: Number(a.fh_per_day), active: a.active, ts: Date.parse(a.ts) }));
+    AV.fleet = AV.fleetAll.filter((a) => a.active);
+    AV.liveFleet = AV.fleet.map((a) => ({ tail: a.tail, base: a.base }));
+  }
+  if (suppliers && suppliers.length) {
+    const old = Object.fromEntries((AV.suppliers || []).map((s) => [s.id, s]));
+    AV.suppliers = suppliers.map((s) => ({ ...(old[s.id] || {}), id: s.id, name: s.name, code: s.code, city: s.city, country: s.country, certificate: s.certificate, contact: s.contact, status: s.status || 'Approved', approved: s.status === 'Approved', proposedBy: s.proposed_by, decidedBy: s.decided_by, note: s.note }));
+    AV.supBy = Object.fromEntries(AV.suppliers.map((s) => [s.id, s]));
+  }
+  for (const r of parts || []) { const p = AV.partBy[r.pn]; if (p) { p.sup = r.sup; p.lead = Number(r.lead); p.cost = Number(r.cost); } }
+  ropCache.clear();
+};
+
 AV.supBy = Object.fromEntries(AV.suppliers.map(s => [s.id, s]));
 
 AV.scorecard = function (S, supId) {
@@ -244,7 +286,7 @@ AV.SCENARIOS = SCENARIOS;
 AV.POLICIES = POLICIES;
 AV.simulate = function (seed, policy, opts) {
   opts = opts || {};
-  return runReplication({ parts: AV.parts, stations: AV.stations, suppliers: AV.suppliers, seed, policy, scenario: opts.scenario || 'normal', days: opts.days, overrides: opts.overrides });
+  return runReplication({ parts: AV.SIM.parts, stations: AV.SIM.stations, suppliers: AV.SIM.suppliers, seed, policy, scenario: opts.scenario || 'normal', days: opts.days, overrides: opts.overrides });
 };
 AV.simAll = function (seed, opts) { return { A: AV.simulate(seed, 'A', opts), B: AV.simulate(seed, 'B', opts), C: AV.simulate(seed, 'C', opts) }; };
 AV.paired = paired;

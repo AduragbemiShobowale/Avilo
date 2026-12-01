@@ -82,6 +82,11 @@ const H = history(AV.parts, AV.stations, AV.SEED);
 AV.history = H.total;
 AV.historyUnscheduled = H.unscheduled;
 
+// The simulation always runs on the study's network (Chapter 3), whatever the live airline adds later.
+AV.SIM = { parts: AV.parts.map((p) => ({ ...p })), stations: AV.stations.map((x) => ({ ...x })), suppliers: AV.suppliers.map((x) => ({ ...x })) };
+// The live fleet the forecasts plan with (replaced from the database when the app loads).
+AV.liveFleet = AV.fleet.map((f) => ({ tail: f.tail, base: f.base }));
+
 AV.users = []
 AV.userBy = {}
 

@@ -78,6 +78,7 @@ AV.Globe = {
     // stations: pin + ring
     const stLabels = {};
     for (const s of AV.stations) {
+      if (s.lat == null || s.lon == null) continue;
       const base = vec(s.lat, s.lon, 1), n = base.clone().normalize();
       const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 0.09, 8), new THREE.MeshBasicMaterial({ color: locC }));
       pin.position.copy(n.clone().multiplyScalar(1.045)); pin.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), n); globe.add(pin);
@@ -90,6 +91,7 @@ AV.Globe = {
       labels[labels.length - 1].p = n.clone().multiplyScalar(1.11);
     }
     for (const s of AV.suppliers) {
+      if (s.lat == null || s.lon == null) continue;
       const n = vec(s.lat, s.lon, 1).normalize();
       const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.014), new THREE.MeshBasicMaterial({ color: supC }));
       m.position.copy(n.clone().multiplyScalar(1.02)); globe.add(m);
@@ -110,13 +112,15 @@ AV.Globe = {
       return { curve, dot, kind, t: Math.random() };
     }
     const where = (code) => AV.stations.find(s => s.code === code) || AV.suppliers.find(s => s.id === code || s.code === code);
+    const placed = (x) => x && x.lat != null && x.lon != null;
     function update(data) {
       while (arcGroup.children.length) { const c = arcGroup.children.pop(); c.geometry.dispose(); c.material.dispose(); }
       arcs = [];
-      for (const t of data.transits) arcs.push(arc(where(t.from), where(t.to), warnC, t.overdue ? 'overdue' : 'transit'));
-      for (const po of data.pos) arcs.push(arc(where(po.sup), where(po.station), locC, 'po'));
+      for (const t of data.transits) if (placed(where(t.from)) && placed(where(t.to))) arcs.push(arc(where(t.from), where(t.to), warnC, t.overdue ? 'overdue' : 'transit'));
+      for (const po of data.pos) if (placed(where(po.sup)) && placed(where(po.station))) arcs.push(arc(where(po.sup), where(po.station), locC, 'po'));
       for (const s of AV.stations) {
         const d = data.stations[s.code]; const l = stLabels[s.code];
+        if (!d || !l) continue;
         l.querySelector('.q').textContent = d.label; l.classList.toggle('alert', !!d.alert);
       }
     }

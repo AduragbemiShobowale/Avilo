@@ -135,3 +135,20 @@ test('lead time: the planning factor follows observed lateness and never drops b
   assert.equal(early['SUP-3'].factor, 1)
   assert.equal(AV.observedLead({ pos: [] })['SUP-1'].factor, 1)
 })
+
+test('network: the live network leaves existing reorder points unchanged and gives a new station a forecast', () => {
+  const before = Object.fromEntries(AV.parts.flatMap((p) => AV.stations.map((s) => [p.pn + s.code, AV.ropFor(p.pn, s.code).avilo])))
+  const st = (code, lat, lon) => ({ code, name: code, country: 'X', kind: 'Line station', lat, lon, status: 'Active', ts: '2026-01-01' })
+  const fleet = [['AVL-01', 'LHR'], ['AVL-02', 'LHR'], ['AVL-03', 'LOS'], ['AVL-04', 'SIN'], ['AVL-05', 'DXB'], ['AVL-06', 'LHR']].map(([tail, base]) => ({ tail, base, type: 'B737-800', status: 'In service', fh_per_day: 9, active: true, ts: '2026-01-01' }))
+  AV.applyNetwork({ stations: [st('LHR', 51, 0), st('SIN', 1, 104), st('LOS', 6, 3), st('DXB', 25, 55)], aircraft: fleet })
+  for (const p of AV.parts) for (const s of AV.stations) assert.equal(AV.ropFor(p.pn, s.code).avilo, before[p.pn + s.code], p.pn + s.code)
+  AV.applyNetwork({ stations: [st('LHR', 51, 0), st('SIN', 1, 104), st('LOS', 6, 3), st('DXB', 25, 55), { ...st('ACC', 5.6, -0.2), ts: '2026-12-01' }],
+    aircraft: fleet.concat([{ tail: 'AVL-07', base: 'ACC', type: 'B737-800', status: 'In service', fh_per_day: 9, active: true, ts: '2026-12-01' }]) })
+  const oil = AV.ropFor('EO-2380-QT', 'ACC'), pump = AV.ropFor('3214552-3', 'ACC')
+  assert.equal(oil.noHistory, true)
+  assert.ok(oil.weekly > 0 && oil.avilo > 0)
+  assert.ok(pump.avilo >= 0)
+  assert.equal(AV.SIM.stations.length, 4)
+  AV.applyNetwork({ stations: [st('LHR', 51, 0), st('SIN', 1, 104), st('LOS', 6, 3), st('DXB', 25, 55), { ...st('ACC', 5.6, -0.2), ts: '2026-12-01' }], aircraft: fleet })
+  assert.equal(AV.ropFor('EO-2380-QT', 'ACC').weekly, 0)
+})

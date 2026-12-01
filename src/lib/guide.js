@@ -61,6 +61,8 @@ export const PAGE_GUIDE = {
   LeadTimes: { what: 'How long orders really take, step by step, and how late each supplier tends to be.', how: ['“By supplier” shows actual ÷ quoted lead time. Avilo plans with this, so a supplier who is usually late gets more cover.', '“Orders” breaks each order into approval, supplier confirmation, supply and inspection.', 'Export CSV for the time-to-replenish evidence.'] },
   VisibilityTest: { what: 'The H1 evidence: speed of updates, and whether planted problems are caught.', how: ['Run the latency test: it sends test movements and times how long each takes to reach this screen.', 'Plant discrepancies: Avilo is scored on lost transfers, ERP mismatches and gate exceptions.', 'Export both results, then reset the demo data on the Overview.'] },
   H3Session: { what: 'The timer screen for the H3 volunteer session: manual method against Avilo, order by order.', how: ['Name the session, choose the method and the order set.', 'Press Start as you hand over each card. In the manual method, press each step as it is finished; in Avilo the steps are recorded automatically.', 'Results compares the two methods pair by pair against the 30% rule. Export both CSV files at the end.'] },
+  Network: { what: 'Where the airline works and which aircraft are based where.', how: ['The Admin proposes a new station: type its airport code and the details fill in. The Procurement Manager approves it.', 'Once a station is open, the Admin gives it stores and technician accounts in Users & limits and registers its aircraft here.', 'A new station gets reorder points straight away, worked out from the flight hours of the aircraft based there.'] },
+  Suppliers: { what: 'Who the airline buys from, and which parts come from whom.', how: ['The Procurement Manager registers a supplier with its approval certificate.', 'The Compliance Officer checks the certificate and approves it, or later suspends it. Only approved suppliers can receive orders.', 'The Procurement Manager gives an approved supplier its logins, and chooses which parts it supplies and the quoted lead time.'] },
   HowItWorks: { what: 'Your role, and a checklist of things to try in Avilo.', how: ['“Go there” opens the right page for each step.', 'Tick a step when you have done it; ticks are remembered in this browser.'] },
 }
 
@@ -99,11 +101,14 @@ export const ROLE_STEPS = {
     { go: '/', do: 'Scroll to “Supplier scorecards”.', see: 'How often each supplier delivers on time, and how long they take.' },
     { go: '/lead-times', do: 'Open Supplier lead times and export the CSV.', see: 'Every order broken into approval, supplier confirmation, supply and inspection: the time-to-replenish evidence.' },
     { go: '/access', do: 'In Users & limits, approve or reject a change to the approval limit, if the Admin has proposed one.', see: 'The limit only changes once you agree.' },
+    { go: '/stations', do: 'Approve a station the Admin has proposed, if one is waiting.', see: 'It opens: it gets gate readers and joins everyone\u2019s list of stations.' },
+    { go: '/suppliers', do: 'Register a new supplier with its certificate.', see: 'It waits for the Compliance Officer. Once approved, press Create login, and move parts to it under “Where each part is bought”.' },
   ],
   compliance: [
     { go: '/', do: 'Open Quality. Under “Certificates to verify” is air data computer AD-55102.', see: 'It cannot be used until you decide.' },
     { go: '/', do: 'Press Verify.', see: 'The part becomes Serviceable and can be fitted.' },
     { go: '/', do: 'Under “Quarantined and blocked”, look at fuel pump FP-10420.', see: 'Its certificate did not match. Release it after a re-check, or scrap it.' },
+    { go: '/suppliers', do: 'Open Suppliers and approve a supplier the Procurement Manager has registered, if one is waiting.', see: 'Only then can it receive orders and have a login. You can also suspend a supplier whose certificate lapses.' },
     { go: '/audit', do: 'Open the Audit log.', see: 'Every decision you just made, with your name and the time.' },
   ],
   supplier: [
@@ -117,6 +122,8 @@ export const ROLE_STEPS = {
     { go: '/access', do: 'In Users & limits, check the people list.', see: 'Each person’s role and which stations they can work at.' },
     { go: '/access', do: 'Propose a new approval limit, for example 10,000.', see: 'It does not change yet. The Procurement Manager has to agree.' },
     { go: '/audit', do: 'Open the Audit log.', see: 'Your proposal is recorded with your name.' },
+    { go: '/stations', do: 'Open Stations & fleet. Propose a new station: type ACC (Accra).', see: 'The details fill in. It waits for the Procurement Manager to approve it.' },
+    { go: '/stations', do: 'When ACC is open, press Register aircraft: AVL-07, based at ACC.', see: 'The aircraft joins the fleet, and Forecasts for ACC plan from its flight hours.' },
     { go: '/visibility-test', do: 'Open Visibility test and run both tests.', see: 'How fast stock changes reach the screen, and whether every planted problem is caught.' },
     { go: '/', do: 'When you have finished testing, press “Reset demo data” on the Overview.', see: 'Everything goes back to the starting story, for everyone.' },
   ],

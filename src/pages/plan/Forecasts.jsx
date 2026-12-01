@@ -27,7 +27,30 @@ function Chart({ y, f, next }) {
 export default function Forecasts() {
   const [pn, setPn] = useState('3214552-3')
   const [st, setSt] = useState('LHR')
-  const p = AV.partBy[pn], y = AV.historyUnscheduled[pn][st], yTot = AV.history[pn][st]
+  const p = AV.partBy[pn], y = AV.historyUnscheduled[pn] && AV.historyUnscheduled[pn][st], yTot = AV.history[pn] && AV.history[pn][st]
+  const pickers = (
+    <>
+      <select className="inp auto" value={pn} onChange={(e) => setPn(e.target.value)} aria-label="Part">{AV.parts.map((x) => <option key={x.pn} value={x.pn}>{x.name}</option>)}</select>
+      <select className="inp auto" value={st} onChange={(e) => setSt(e.target.value)} aria-label="Station">{AV.stations.map((s) => <option key={s.code}>{s.code}</option>)}</select>
+    </>
+  )
+  if (!y) {
+    const r = AV.ropFor(pn, st), fleet = AV.fleet.filter((a) => a.base === st)
+    return (
+      <>
+        <PageHead title="Forecasts" sub="Spare-parts demand is sparse and lumpy. Avilo uses intermittent-demand methods and always shows the classic baseline beside them.">{pickers}</PageHead>
+        <Card title={`${p.name} at ${st}: a new station`} aside="No demand history yet">
+          <p>{st} has no usage history yet, so Avilo plans from flying instead: the aircraft based there ({fleet.length ? fleet.map((a) => a.tail).join(', ') : 'none yet'}), about {Math.round(r.weeklyFH)} planned flight hours a week, and how often this part is used per flight hour across the network.</p>
+          <div className="grid g3">
+            <Tile label="Expected use" value={`${r.weekly.toFixed(2)} ${p.unit}`} note="per week, from flight hours" />
+            <Tile label="Classic baseline" value={r.classic} note="reorder point from the same expected use" />
+            <Tile label="Avilo" value={r.avilo} note={<>{r.base} for unscheduled use{r.planned ? <> + {r.planned} for checks due</> : null} · service level {Math.round(AV.SERVICE_LEVEL[p.crit] * 100)}%</>} />
+          </div>
+          <p className="note">{fleet.length ? 'Once the station has a few months of issues, Avilo switches to forecasting from its own history.' : 'Register the aircraft based here under Stations & fleet; until then the station expects no demand.'}</p>
+        </Card>
+      </>
+    )
+  }
   const m = { Mean: AV.movingMean(y), SES: AV.ses(y, 0.2), Croston: AV.croston(y, 0.1, false), SBA: AV.croston(y, 0.1, true), TSB: AV.tsb(y, 0.1, 0.1) }
   const ev = Object.fromEntries(Object.entries(m).map(([k, v]) => [k, AV.evaluate(y, v.fitted, 78)]))
   const best = Object.entries(ev).sort((a, b) => a[1].mae - b[1].mae)[0][0]
@@ -39,8 +62,7 @@ export default function Forecasts() {
   return (
     <>
       <PageHead title="Forecasts" sub="Spare-parts demand is sparse and lumpy. Avilo uses intermittent-demand methods and always shows the classic baseline beside them.">
-        <select className="inp auto" value={pn} onChange={(e) => setPn(e.target.value)} aria-label="Part">{AV.parts.map((x) => <option key={x.pn} value={x.pn}>{x.name}</option>)}</select>
-        <select className="inp auto" value={st} onChange={(e) => setSt(e.target.value)} aria-label="Station">{AV.stations.map((s) => <option key={s.code}>{s.code}</option>)}</select>
+        {pickers}
       </PageHead>
       <Card title={`${p.name} at ${st}, weekly unscheduled demand`} aside={`104 weeks · ${zeros} with zero demand · shaded weeks are the hold-out test`}>
         <Chart y={y} f={fc.fitted} next={fc.next} />
