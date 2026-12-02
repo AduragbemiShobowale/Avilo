@@ -111,12 +111,12 @@ export default function Layout() {
           <button className="icon-btn menu-btn" aria-label="Open menu" onClick={() => setOpen(true)}><Icon name="menu" /></button>
           <div className="top-title"><span className="crumb">Avilo · {ROLE_LABEL[role]}</span><b>{loc.pathname === '/account' ? 'My account' : current?.label || 'Avilo'}</b></div>
           <span className="spacer" />
-          <span className="pill sim">Simulated data</span>
+          <span className="pill sim" title="All data in this demo is simulated"><span className="lbl-long">Simulated data</span><span className="lbl-short">Demo</span></span>
           <Clock />
           <Bell S={S} reload={reload} />
           {role !== 'supplier' && (
             <button className={`pill ${scanner ? 'live' : ''}`} onClick={() => setScanner(!scanner)} title="The scanner simulator posts stock movements through the same server door as a real scanner">
-              <span className="dot" />{scanner ? 'Scanner feed live' : 'Scanner feed off'}
+              <span className="dot" /><span className="lbl-long">{scanner ? 'Scanner feed live' : 'Scanner feed off'}</span><span className="lbl-short">{scanner ? 'Scan on' : 'Scan off'}</span>
             </button>
           )}
         </header>

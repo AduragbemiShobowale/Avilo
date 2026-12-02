@@ -77,9 +77,11 @@ p { margin: 0; }
 .side-out:hover { color: #fff; border-color: #ffffff40; }
 .main { min-width: 0; display: flex; flex-direction: column; }
 .topbar { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; gap: 12px; padding: 12px 28px; background: color-mix(in srgb, var(--surface-1) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
-.top-title { display: flex; flex-direction: column; min-width: 0; }
+.top-title { display: flex; flex-direction: column; min-width: 0; flex: 1 1 auto; }
 .top-title .crumb { font-size: 11.5px; color: var(--ink-muted); }
 .top-title b { font: 600 16px/20px var(--font-display); }
+.top-title .crumb, .top-title b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lbl-short { display: none; }
 .spacer { flex: 1; }
 .pill { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; line-height: 16px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-muted); background: var(--surface-1); white-space: nowrap; }
 .pill.sim { color: var(--warn); border-color: var(--warn-bg); background: var(--warn-bg); }
@@ -400,3 +402,18 @@ button.li:hover { background: var(--surface-2); }
 .note-item small { color: var(--ink-muted); font-size: 11px; }
 .note-item.unread { border-color: var(--locator); background: color-mix(in srgb, var(--locator) 8%, transparent); }
 .btn.sm { padding: 4px 8px; font-size: 12px; }
+
+/* ---------- phones ---------- */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+@media (max-width: 640px) {
+  /* iOS Safari zooms the page when a text box under 16px gets focus, and stays zoomed. */
+  input, select, textarea, .inp, .field input, .field select { font-size: 16px !important; }
+  .topbar { gap: 8px; padding: 8px 12px; }
+  .topbar .spacer { display: none; }
+  .topbar .pill { padding: 4px 8px; font-size: 11.5px; }
+  .topbar .icon-btn { width: 36px; height: 36px; }
+  .lbl-long { display: none; }
+  .lbl-short { display: inline; }
+  .top-title .crumb { font-size: 11px; }
+  .top-title b { font-size: 15px; line-height: 19px; }
+}
