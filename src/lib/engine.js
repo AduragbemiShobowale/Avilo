@@ -135,20 +135,12 @@ AV.evaluate = function (y, fitted, from) {
   for (let t = from; t < y.length; t++) if (!isNaN(fitted[t])) { ae += Math.abs(y[t] - fitted[t]); e += fitted[t] - y[t]; n++; }
   return { mae: ae / n, bias: e / n };
 };
-/* Demand is forecast as an average rate, but parts are issued in whole units. These phrase the
-   average the way stores think about it: a whole number, or "about 1 every N weeks". */
+/* Parts are issued in whole units, so forecast demand is shown as a whole number, rounded up:
+   any real chance of needing a part means planning for one. The reorder point still uses the
+   unrounded forecast. */
+AV.wholeUnits = (mean) => (mean < 0.005 ? 0 : Math.ceil(mean - 1e-9));
 AV.wholeNeed = function (mean, p, days, how) {
-  const head = 'Expected need over the ' + days + '-day lead time: ';
-  const avg = mean < 0.1 ? mean.toFixed(2) : String(Math.round(mean * 10) / 10);
-  const tail = ' (average ' + avg + (how ? '; ' + how : '') + ')';
-  if (mean < 0.005) return head + 'none' + tail;
-  if (mean < 1) return head + '0 or 1 ' + p.unit + (p.type === 'rotable' ? ', about a ' + Math.round((1 - Math.exp(-mean)) * 100) + '% chance one is needed' : ', about 1 every ' + Math.max(2, Math.round(1 / mean)) + ' lead times') + tail;
-  return head + 'about ' + Math.round(mean) + ' ' + p.unit + tail;
-};
-AV.rateWords = function (weekly, unit) {
-  if (weekly < 0.005) return 'none expected';
-  if (weekly < 1) return 'about 1 ' + unit + ' every ' + Math.max(2, Math.round(1 / weekly)) + ' weeks';
-  return 'about ' + Math.round(weekly) + ' ' + unit + ' a week';
+  return 'Forecast demand ' + AV.wholeUnits(mean) + ' ' + p.unit + ' over the ' + days + '-day lead time' + (how ? ' (' + how + ')' : '');
 };
 AV.poissonQuantile = function (mu, p) {
   if (mu <= 0) return 0;
