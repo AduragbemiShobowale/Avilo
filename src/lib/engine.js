@@ -135,6 +135,21 @@ AV.evaluate = function (y, fitted, from) {
   for (let t = from; t < y.length; t++) if (!isNaN(fitted[t])) { ae += Math.abs(y[t] - fitted[t]); e += fitted[t] - y[t]; n++; }
   return { mae: ae / n, bias: e / n };
 };
+/* Demand is forecast as an average rate, but parts are issued in whole units. These phrase the
+   average the way stores think about it: a whole number, or "about 1 every N weeks". */
+AV.wholeNeed = function (mean, p, days, how) {
+  const head = 'Expected need over the ' + days + '-day lead time: ';
+  const avg = mean < 0.1 ? mean.toFixed(2) : String(Math.round(mean * 10) / 10);
+  const tail = ' (average ' + avg + (how ? '; ' + how : '') + ')';
+  if (mean < 0.005) return head + 'none' + tail;
+  if (mean < 1) return head + '0 or 1 ' + p.unit + (p.type === 'rotable' ? ', about a ' + Math.round((1 - Math.exp(-mean)) * 100) + '% chance one is needed' : ', about 1 every ' + Math.max(2, Math.round(1 / mean)) + ' lead times') + tail;
+  return head + 'about ' + Math.round(mean) + ' ' + p.unit + tail;
+};
+AV.rateWords = function (weekly, unit) {
+  if (weekly < 0.005) return 'none expected';
+  if (weekly < 1) return 'about 1 ' + unit + ' every ' + Math.max(2, Math.round(1 / weekly)) + ' weeks';
+  return 'about ' + Math.round(weekly) + ' ' + unit + ' a week';
+};
 AV.poissonQuantile = function (mu, p) {
   if (mu <= 0) return 0;
   let k = 0, pk = Math.exp(-mu), c = pk;
@@ -225,8 +240,7 @@ AV.recommend = function (S) {
       const qty = Math.max(1, r.orderUpTo - ip);
       const id = 'REC-' + p.pn + '-' + st.code;
       const lateral = AV.stations.filter(o => o.code !== st.code).map(o => ({ code: o.code, spare: AV.available(S, p.pn, o.code) - AV.ropFor(p.pn, o.code).avilo })).filter(o => o.spare > 0).sort((a, b) => b.spare - a.spare)[0] || null;
-      const dem = Math.round(r.weekly * r.Lw * 10) / 10;
-      const why = 'Forecast demand ' + dem + ' ' + p.unit + ' over the ' + Math.round(r.leadDays) + '-day lead time (' + r.pattern + ' demand, ' + r.method + ')' + (r.planned ? ' plus ' + r.planned + ' for scheduled checks' : '') + '. ' + onHand + ' serviceable on hand, ' + inbound + ' in transit, ' + onOrder + ' on order' + (openReq ? ', ' + openReq + ' requested' : '') + '. Reorder point ' + r.avilo + ' at ' + Math.round(AV.SERVICE_LEVEL[p.crit] * 100) + '% service level.' + (overdueIn ? ' ' + overdueIn + ' overdue in transit not counted until received.' : '');
+      const why = AV.wholeNeed(r.weekly * r.Lw, p, Math.round(r.leadDays), r.pattern + ' demand, ' + r.method) + (r.planned ? ' plus ' + r.planned + ' for scheduled checks' : '') + '. ' + onHand + ' serviceable on hand, ' + inbound + ' in transit, ' + onOrder + ' on order' + (openReq ? ', ' + openReq + ' requested' : '') + '. Reorder point ' + r.avilo + ' at ' + Math.round(AV.SERVICE_LEVEL[p.crit] * 100) + '% service level.' + (overdueIn ? ' ' + overdueIn + ' overdue in transit not counted until received.' : '');
       recs.push({ id, pn: p.pn, station: st.code, qty, value: qty * p.cost, why, aog, lateral, rop: r.avilo, ip, crit: p.crit, overdueIn, decision: S.recDecisions[id] || null });
     }
   }
