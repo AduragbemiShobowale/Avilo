@@ -135,6 +135,13 @@ AV.evaluate = function (y, fitted, from) {
   for (let t = from; t < y.length; t++) if (!isNaN(fitted[t])) { ae += Math.abs(y[t] - fitted[t]); e += fitted[t] - y[t]; n++; }
   return { mae: ae / n, bias: e / n };
 };
+/* Parts are issued in whole units, so forecast demand is shown as a whole number, rounded up:
+   any real chance of needing a part means planning for one. The reorder point still uses the
+   unrounded forecast. */
+AV.wholeUnits = (mean) => (mean < 0.005 ? 0 : Math.ceil(mean - 1e-9));
+AV.wholeNeed = function (mean, p, days, how) {
+  return 'Forecast demand ' + AV.wholeUnits(mean) + ' ' + p.unit + ' over the ' + days + '-day lead time' + (how ? ' (' + how + ')' : '');
+};
 AV.poissonQuantile = function (mu, p) {
   if (mu <= 0) return 0;
   let k = 0, pk = Math.exp(-mu), c = pk;
@@ -225,8 +232,7 @@ AV.recommend = function (S) {
       const qty = Math.max(1, r.orderUpTo - ip);
       const id = 'REC-' + p.pn + '-' + st.code;
       const lateral = AV.stations.filter(o => o.code !== st.code).map(o => ({ code: o.code, spare: AV.available(S, p.pn, o.code) - AV.ropFor(p.pn, o.code).avilo })).filter(o => o.spare > 0).sort((a, b) => b.spare - a.spare)[0] || null;
-      const dem = Math.round(r.weekly * r.Lw * 10) / 10;
-      const why = 'Forecast demand ' + dem + ' ' + p.unit + ' over the ' + Math.round(r.leadDays) + '-day lead time (' + r.pattern + ' demand, ' + r.method + ')' + (r.planned ? ' plus ' + r.planned + ' for scheduled checks' : '') + '. ' + onHand + ' serviceable on hand, ' + inbound + ' in transit, ' + onOrder + ' on order' + (openReq ? ', ' + openReq + ' requested' : '') + '. Reorder point ' + r.avilo + ' at ' + Math.round(AV.SERVICE_LEVEL[p.crit] * 100) + '% service level.' + (overdueIn ? ' ' + overdueIn + ' overdue in transit not counted until received.' : '');
+      const why = AV.wholeNeed(r.weekly * r.Lw, p, Math.round(r.leadDays), r.pattern + ' demand, ' + r.method) + (r.planned ? ' plus ' + r.planned + ' for scheduled checks' : '') + '. ' + onHand + ' serviceable on hand, ' + inbound + ' in transit, ' + onOrder + ' on order' + (openReq ? ', ' + openReq + ' requested' : '') + '. Reorder point ' + r.avilo + ' at ' + Math.round(AV.SERVICE_LEVEL[p.crit] * 100) + '% service level.' + (overdueIn ? ' ' + overdueIn + ' overdue in transit not counted until received.' : '');
       recs.push({ id, pn: p.pn, station: st.code, qty, value: qty * p.cost, why, aog, lateral, rop: r.avilo, ip, crit: p.crit, overdueIn, decision: S.recDecisions[id] || null });
     }
   }

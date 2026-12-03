@@ -42,7 +42,7 @@ export default function Forecasts() {
         <Card title={`${p.name} at ${st}: a new station`} aside="No demand history yet">
           <p>{st} has no usage history yet, so Avilo plans from flying instead: the aircraft based there ({fleet.length ? fleet.map((a) => a.tail).join(', ') : 'none yet'}), about {Math.round(r.weeklyFH)} planned flight hours a week, and how often this part is used per flight hour across the network.</p>
           <div className="grid g3">
-            <Tile label="Expected use" value={`${r.weekly.toFixed(2)} ${p.unit}`} note="per week, from flight hours" />
+            <Tile label="Forecast demand" value={`${AV.wholeUnits(r.weekly * r.Lw)} ${p.unit}`} note={`over the ${Math.round(r.leadDays)}-day lead time, from flight hours`} />
             <Tile label="Classic baseline" value={r.classic} note="reorder point from the same expected use" />
             <Tile label="Avilo" value={r.avilo} note={<>{r.base} for unscheduled use{r.planned ? <> + {r.planned} for checks due</> : null} · service level {Math.round(AV.SERVICE_LEVEL[p.crit] * 100)}%</>} />
           </div>
@@ -69,7 +69,7 @@ export default function Forecasts() {
         <div className="row small muted">
           <span><i className="key bar" /> Unscheduled demand</span><span><i className="key line" /> {chosen} forecast</span>
           <span>Pattern: <Chip k={r.pattern === 'smooth' ? 'serviceable' : 'pending'}>{r.pattern}</Chip> ADI {isFinite(r.adi) ? r.adi.toFixed(2) : '∞'} · CV² {r.cv2.toFixed(2)} → {r.method}</span>
-          <span>Next week: <b className="mono">{r.weekly.toFixed(2)}</b> {p.unit}{Math.abs(r.fhRatio - 1) > 0.01 ? ` (×${r.fhRatio.toFixed(2)} for planned flight hours)` : ''}</span>
+          <span>Forecast demand: <b className="mono">{AV.wholeUnits(r.weekly * r.Lw)}</b> {p.unit} over the {Math.round(r.leadDays)}-day lead time{Math.abs(r.fhRatio - 1) > 0.01 ? ` (×${r.fhRatio.toFixed(2)} for planned flight hours)` : ''}</span>
         </div>
         <p className="note">Planned check consumption ({yTot.reduce((a, b) => a + b, 0) - y.reduce((a, b) => a + b, 0)} {p.unit} over the 104 weeks) is not forecast from history: Avilo reads it from the check calendar instead. Demand is classified on 4-week buckets (Syntetos–Boylan cut-offs ADI 1.32, CV² 0.49): smooth parts use SES, intermittent parts SBA, erratic and lumpy parts TSB.</p>
       </Card>
