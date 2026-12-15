@@ -9,6 +9,7 @@ import Logo from './Logo'
 import { Loading, Modal } from './ui'
 import { rpc } from '../lib/supabase'
 import PageGuide from './PageGuide'
+import { savedCode } from '../lib/demo'
 
 // Keeps a crash in one page from blanking the whole app. Resets when the route changes.
 class PageErrorBoundary extends Component {
@@ -102,6 +103,7 @@ export default function Layout() {
             <span className="avatar">{initials(profile?.name)}</span>
             <div><b>{profile?.name}</b><small>{profile?.email}</small></div>
           </NavLink>
+          {savedCode() && <button className="side-out" onClick={async () => { await signOut(); window.location.assign('/demo') }}><Icon name="out" /> Switch demo account</button>}
           <button className="side-out" onClick={() => setConfirmOut(true)}><Icon name="out" /> Sign out</button>
         </div>
       </aside>

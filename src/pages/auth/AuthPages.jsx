@@ -108,7 +108,7 @@ export function Login() {
         {err && <div className="notice bad">{err}</div>}
         <button className="btn primary lg block" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
       </form>
-      <Link to="/forgot" className="small">Forgot your password?</Link>
+      <div className="row small" style={{ justifyContent: 'space-between' }}><Link to="/forgot">Forgot your password?</Link><Link to="/demo"><b>Client walkthrough</b></Link></div>
     </AuthFrame>
   )
 }

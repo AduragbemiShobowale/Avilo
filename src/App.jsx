@@ -4,6 +4,7 @@ import { useAuth } from './context/AuthContext'
 import Layout from './components/Layout'
 import Intro from './components/Intro'
 import { Login, Forgot, SetPassword, AuthFrame } from './pages/auth/AuthPages'
+import Demo from './pages/auth/Demo'
 import { SCREENS } from './pages/screens/registry'
 import MyAccount from './pages/help/MyAccount'
 import { rpc } from './lib/supabase'
@@ -29,6 +30,7 @@ function Screens() {
       <Routes>
         <Route path="/login" element={<Login />} />
         <Route path="/forgot" element={<Forgot />} />
+        <Route path="/demo" element={<Demo />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
       </Routes>
     )
